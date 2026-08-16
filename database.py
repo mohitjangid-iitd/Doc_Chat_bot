@@ -1,4 +1,5 @@
 import os
+import hashlib
 from dotenv import load_dotenv
 from google import genai
 import chromadb
@@ -58,11 +59,20 @@ class DocumentDatabase:
             embeddings.append(embed.embeddings[0].values)
         return embeddings
 
-    def add_update_document(self, doc: Document):
+    def _hash_content(self, content: str) -> str:
+        return hashlib.sha256(content.encode("utf-8")).hexdigest()
+
+    def _add_update_document(self, doc: Document) -> bool:
+        new_hash = self._hash_content(doc.content)
         existing = self.collection.get(where={"doc_id": doc.metadata.doc_id})
+
         if existing['ids']:
+            old_hash = existing['metadatas'][0].get('content_hash', '')
+            if old_hash == new_hash:
+                return False   # content same — skip, re-embed mat karo
             self.collection.delete(ids=existing['ids'])
 
+        doc.metadata.content_hash = new_hash
         chunks = self._split_doc(doc)
         embeds = self._create_embaddings(chunks)
 
@@ -73,7 +83,7 @@ class DocumentDatabase:
                 ids=f"{doc.metadata.doc_id}_{i}",
                 metadatas=asdict(doc.metadata)
             )
-        return True
+        return True   # naya add hua ya updated hua
     
     def query_documents(self, user_query: str) -> str:
         # Step 1-2: query embed karo
@@ -101,5 +111,40 @@ class DocumentDatabase:
             config={"temperature": self.config.temperature}
         )
         return response.text
+
+    def sync_documents(self, docs_dir: str = "docs"):
+        disk_doc_ids = set()
+
+        for filename in os.listdir(docs_dir):
+            filepath = os.path.join(docs_dir, filename)
+            if not os.path.isfile(filepath):
+                continue
+
+            with open(filepath, "r", encoding="utf-8") as f:
+                content = f.read()
+
+            doc_id = filename   # simplest approach — filename hi doc_id
+            disk_doc_ids.add(doc_id)
+
+            doc = Document(
+                id=doc_id,
+                content=content,
+                metadata=Metadata(doc_id=doc_id, title=filename, source=filepath)
+            )
+            changed = self._add_update_document(doc)
+            if changed:
+                print(f"Indexed: {filename}")
+            else:
+                print(f"Unchanged, skipped: {filename}")
+
+        # ab collection mein saare doc_ids nikalo aur disk se compare karo
+        all_in_db = self.collection.get()
+        db_doc_ids = set(m['doc_id'] for m in all_in_db['metadatas'])
+
+        removed = db_doc_ids - disk_doc_ids
+        for doc_id in removed:
+            stale = self.collection.get(where={"doc_id": doc_id})
+            self.collection.delete(ids=stale['ids'])
+            print(f"Removed (deleted from disk): {doc_id}")
 
     
