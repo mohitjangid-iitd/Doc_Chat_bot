@@ -3,6 +3,8 @@ from fastapi import FastAPI, Depends
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
+from fastapi.staticfiles import StaticFiles
+
 from dta_clas import RAGConfig
 from database import DocumentDatabase
 
@@ -24,6 +26,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="RAG Document Chat Bot", lifespan=lifespan)
+app.mount("/static", StaticFiles(directory="static"), name="static")
 
 
 def get_db() -> DocumentDatabase:
@@ -44,3 +47,11 @@ class QueryOut(BaseModel):
 def query_documents(payload: QueryIn, db: DocumentDatabase = Depends(get_db)):
     answer = db.query_documents(payload.query)
     return QueryOut(answer=answer)
+
+@app.get("/")
+def read_index():
+    return FileResponse("index.html")
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="[IP_ADDRESS]", port=8000)

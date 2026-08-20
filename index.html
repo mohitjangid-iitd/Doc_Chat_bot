@@ -4,11 +4,21 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Home</title>
+    <title>Doc Chat Bot</title>
+    <link rel="stylesheet" href="/static/style.css">
 </head>
 
 <body>
-    <h1 style="color: red;">hello world</h1>
+    <div id="chat">
+        <div id="messages"></div>
+
+        <div id="inputArea">
+            <input id="question" type="text" placeholder="Ask a question">
+            <button id="askButton">Ask</button>
+        </div>
+    </div>
+
+    <script src="/static/script.js" defer></script>
 </body>
 
 </html>
