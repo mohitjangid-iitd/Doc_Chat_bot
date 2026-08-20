@@ -532,3 +532,265 @@ system_prompt: str = (
 LLMs follow system prompts **probabilistically**, not deterministically — especially smaller/cheaper models like `gemini-3.5-flash-lite`. An edge case (e.g. a cleverly-phrased unrelated question) could occasionally slip through. For a production-grade hard guarantee, the plan is to add an **intent classification layer** later: a separate, cheap LLM call classifies the incoming query as `PLATFORM_HELP` or `UNKNOWN` *before* the RAG pipeline runs, so out-of-scope queries never even reach retrieval/generation. Not needed for the current experiment/prototype phase — the system prompt alone is sufficient for now.
 
 
+---
+
+## HTML / CSS / JS — Frontend Basics & FastAPI Integration
+
+---
+
+### 1. File Serving — Types
+
+Jab hum koi website browser mein open karte hain, browser ko 3 cheezein chahiye hoti hain:
+
+| File | Kaam |
+|------|------|
+| `index.html` | Page ka structure (skeleton) |
+| `style.css` | Page ki styling (colours, layout, fonts) |
+| `script.js` | Page ka behaviour (buttons, API calls) |
+
+#### A. Direct File Open (`file://` protocol)
+```
+User double-clicks index.html
+Browser reads it from the disk directly
+CSS and JS bhi disk se automatically milte hain
+```
+* Koi server nahi chahiye.
+* Sirf local testing ke liye kaam aata hai.
+
+#### B. Server se serve karna (`http://` protocol)
+```
+Browser sends  →  GET http://localhost:8000/
+Server responds →  index.html ka HTML content
+Browser reads HTML, finds CSS and JS links
+Browser sends  →  GET http://localhost:8000/static/style.css
+Browser sends  →  GET http://localhost:8000/static/script.js
+```
+* **Agar server ke paas in paths ke liye koi route nahi hai → 404 error aayega.**
+* Isliye hume explicitly server ko batana padta hai ki yeh files kahan se do.
+
+---
+
+### 2. FastAPI mein Files Serve Karna
+
+#### A. `FileResponse` — Single file ke liye explicit route
+```python
+from fastapi.responses import FileResponse
+
+@app.get("/")
+def read_index():
+    return FileResponse("index.html")
+```
+* Ek hi file ke liye acha hai (jaise root page).
+* Har file ke liye alag route banana padta hai (CSS, JS ke liye bhi alag alag).
+
+#### B. `StaticFiles` mount — Poore folder ke liye (Recommended)
+```python
+from fastapi.staticfiles import StaticFiles
+
+app.mount("/static", StaticFiles(directory="static"), name="static")
+```
+
+**Teen parts:**
+| Part | Matlab |
+|------|--------|
+| `"/static"` | URL path — browser is URL pe request karega |
+| `directory="static"` | Physical folder — computer par is folder mein files dhoondhega |
+| `name="static"` | Internal nickname — `url_for()` mein use hota hai |
+
+**Kaise kaam karta hai:**
+* Browser `GET /static/style.css` request bhejta hai.
+* FastAPI `static/` folder mein `style.css` file dhoondhta hai.
+* File mil gayi → browser ko bhej deta hai.
+* Koi naya file add karo `static/` folder mein → automatically serve ho jayega, naya route nahi likhna!
+
+**Folder structure:**
+```
+project/
+├── main.py
+├── index.html
+└── static/
+    ├── style.css
+    └── script.js
+```
+
+---
+
+### 3. HTML Structure (`index.html`)
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Doc Chat Bot</title>
+    <link rel="stylesheet" href="/static/style.css">   <!-- CSS link -->
+</head>
+
+<body>
+    <div id="chat">
+        <div id="messages"></div>          <!-- Yahan messages append honge JS se -->
+
+        <div id="inputArea">
+            <input id="question" type="text" placeholder="Ask a question">
+            <button id="askButton">Ask</button>
+        </div>
+    </div>
+
+    <script src="/static/script.js" defer></script>   <!-- JS link -->
+</body>
+
+</html>
+```
+
+**Key points:**
+* `<link rel="stylesheet" href="...">` → CSS ko `<head>` mein link karo.
+* `<script src="..." defer>` → JS ko `<body>` ke end mein link karo. `defer` matlab: HTML parse hone ke baad JS chalega, pehle nahi.
+* `id="..."` → JS mein `document.getElementById()` se pakadne ke liye unique names.
+* `<div id="messages"></div>` → Shuru mein khaali hai; JS dynamically messages iske andar daalega.
+
+---
+
+### 4. Backend ko Frontend se Connect Karna (JS `fetch` API)
+
+Python mein `requests` library se POST request:
+```python
+import requests
+response = requests.post("/query", json={"query": "Hello?"})
+data = response.json()
+print(data["answer"])
+```
+
+JavaScript mein built-in `fetch` se POST request:
+```javascript
+async function askQuestion(userQuery) {
+    // 1. Payload banana (Python dict ki tarah)
+    const payload = {
+        query: userQuery
+    };
+
+    // 2. POST request bhejna
+    const response = await fetch("/query", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"  // Server ko batao ki JSON aa raha hai
+        },
+        body: JSON.stringify(payload)  // JS Object → JSON String (Python ka json.dumps)
+    });
+
+    // 3. Response se data nikalna
+    const data = await response.json();  // Python ka response.json()
+
+    // 4. Answer return karna
+    return data.answer;  // Python ka data["answer"] ya data.answer dono chalte hain JS mein
+}
+```
+
+**Python vs JS comparison:**
+| Python | JavaScript |
+|--------|-----------|
+| `dict = {"key": "value"}` | `const obj = { key: "value" }` |
+| `json.dumps(dict)` | `JSON.stringify(obj)` |
+| `json.loads(string)` | `JSON.parse(string)` |
+| `response.json()` | `await response.json()` |
+| `data["answer"]` | `data.answer` ya `data["answer"]` |
+| `async def fn():` | `async function fn()` |
+| `await something` | `await something` (same!) |
+
+---
+
+### 5. JavaScript DOM — Page mein elements banana aur dikhana
+
+**DOM (Document Object Model)** = Browser ka HTML ka representation jo JS se control ho sakta hai.
+
+```javascript
+// HTML se element pakadna (Python ka dictionary lookup jaisa)
+const questionBox = document.getElementById("question");
+const askButton   = document.getElementById("askButton");
+const messages    = document.getElementById("messages");
+
+// Naya HTML element banana
+const div = document.createElement("div");   // <div></div> ban gaya memory mein
+
+// Element ko CSS class dena (style.css mein defined)
+div.classList.add("user-message");
+
+// Element ke andar text daalna
+div.textContent = "Hello!";
+
+// Element ko page par daalana (#messages ke andar)
+messages.appendChild(div);
+
+// Auto scroll to bottom
+messages.scrollTop = messages.scrollHeight;
+```
+
+---
+
+### 6. JavaScript Event Listeners
+
+Event listeners = "Jab yeh button click ho, yeh kaam karo" (callbacks).
+
+```javascript
+// Button click listener
+askButton.addEventListener("click", async () => {
+    // yeh code button click hone par chalega
+});
+
+// Keyboard listener (Enter key support)
+questionBox.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+        askButton.click();  // Programmatically button click karo
+    }
+});
+```
+
+---
+
+### 7. UX Best Practices Implemented
+
+| Feature | Code | Kyun zaroori hai |
+|---------|------|-----------------|
+| **Empty input guard** | `if (!question) return;` | Blank messages server pe nahi jaani chahiye |
+| **Input clear on send** | `questionBox.value = "";` | User ko pata chale message gaya, next ke liye ready |
+| **Button disable** | `askButton.disabled = true/false` | Double-click se duplicate requests rokna |
+| **Loading placeholder** | `botMessage.textContent = "Thinking..."` | User ko pata chale response aa raha hai |
+| **Auto-scroll** | `messages.scrollTop = messages.scrollHeight` | Naye messages hamesha visible rahein |
+| **Error handling** | `try/catch/finally` | Server down ho toh app crash na ho |
+| **Enter key support** | `keydown` listener | Mouse tak jaane ki zaroorat nahi |
+
+```javascript
+askButton.addEventListener("click", async () => {
+    const question = questionBox.value.trim();
+    if (!question) return;                      // Guard
+
+    askButton.disabled = true;                  // Disable
+    questionBox.value = "";                     // Clear input
+
+    // User bubble
+    const userMessage = document.createElement("div");
+    userMessage.classList.add("user-message");
+    userMessage.textContent = question;
+    messages.appendChild(userMessage);
+    messages.scrollTop = messages.scrollHeight; // Scroll
+
+    // Bot bubble (loading state)
+    const botMessage = document.createElement("div");
+    botMessage.classList.add("bot-message");
+    botMessage.textContent = "Thinking...";
+    messages.appendChild(botMessage);
+    messages.scrollTop = messages.scrollHeight; // Scroll
+
+    try {
+        const answer = await askQuestion(question);
+        botMessage.textContent = answer;        // Replace with real answer
+    } catch (error) {
+        botMessage.textContent = "Sorry, something went wrong.";
+        console.error(error);
+    } finally {
+        askButton.disabled = false;             // Always re-enable
+    }
+});
+```
+
