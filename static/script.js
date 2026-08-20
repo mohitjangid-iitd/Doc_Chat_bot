@@ -19,21 +19,51 @@ const messages = document.getElementById("messages");
 
 askButton.addEventListener("click", async () => {
 
+    const question = questionBox.value.trim();
+
+    if (!question) {
+        return;
+    }
+
     askButton.disabled = true;
 
-    const question = questionBox.value;
+    questionBox.value = "";
 
     const userMessage = document.createElement("div");
     userMessage.classList.add("user-message");
     userMessage.textContent = question;
-    messages.appendChild(userMessage);
 
-    const answer = await askQuestion(question);
+    messages.appendChild(userMessage);
+    messages.scrollTop = messages.scrollHeight;
+
 
     const botMessage = document.createElement("div");
     botMessage.classList.add("bot-message");
-    botMessage.textContent = answer;
-    messages.appendChild(botMessage);
+    botMessage.textContent = "Thinking...";
 
-    askButton.disabled = false;
+    messages.appendChild(botMessage);
+    messages.scrollTop = messages.scrollHeight;
+
+
+    try {
+        const answer = await askQuestion(question);
+
+        botMessage.textContent = answer;
+
+    } catch (error) {
+        botMessage.textContent = "Sorry, something went wrong.";
+        console.error(error);
+
+    } finally {
+        askButton.disabled = false;
+    }
+
+});
+
+questionBox.addEventListener("keydown", (event) => {
+
+    if (event.key === "Enter") {
+        askButton.click();
+    }
+
 });
