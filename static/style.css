@@ -1,4 +1,5 @@
-/* CSS styles go here */
+/* ---------- Page ---------- */
+
 body {
     font-family: Arial, sans-serif;
     background-color: #f4f4f9;
@@ -6,47 +7,135 @@ body {
     padding: 20px;
 }
 
+
+/* ---------- Chat container ---------- */
+
 #chat {
-    width: 80%;
+    width: 90%;
     max-width: 1000px;
-    height: 80vh;
+    height: 85vh;
     margin: 20px auto;
-    border: 1px solid #ccc;
+
     display: flex;
     flex-direction: column;
+
+    background: #ffffff;
+    border: 1px solid #ddd;
+    border-radius: 20px;
+    overflow: hidden;
+
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
 }
+
+
+/* ---------- Messages ---------- */
 
 #messages {
     flex: 1;
     overflow-y: auto;
-    padding: 15px;
+    padding: 20px;
 
     display: flex;
     flex-direction: column;
+    gap: 10px;
+
+    background-color: #f8f8fc;
 }
 
-#inputArea {
-    display: flex;
-    padding: 10px;
-    border-top: 1px solid #ccc;
-}
 
-#question {
-    flex: 1;
-}
+/* ---------- User message ---------- */
 
 .user-message {
     align-self: flex-end;
+
     max-width: 70%;
-    padding: 10px 14px;
-    margin-bottom: 10px;
-    border-radius: 12px;
+    padding: 10px 15px;
+    margin-bottom: 4px;
+
+    border-radius: 18px 18px 4px 18px;
+
+    background-color: #d9b32f;
+    color: #ffffff;
+
+    line-height: 1.4;
+    word-wrap: break-word;
 }
+
+
+/* ---------- Bot message ---------- */
 
 .bot-message {
     align-self: flex-start;
+
     max-width: 70%;
-    padding: 10px 14px;
-    margin-bottom: 10px;
-    border-radius: 12px;
+    padding: 10px 15px;
+    margin-bottom: 4px;
+
+    border-radius: 18px 18px 18px 4px;
+
+    background-color: #ffffff;
+    color: #222222;
+
+    border: 1px solid #e5e5e5;
+
+    line-height: 1.4;
+    word-wrap: break-word;
+}
+
+
+/* ---------- Input area ---------- */
+
+#inputArea {
+    display: flex;
+    gap: 10px;
+    padding: 14px;
+
+    background-color: #ffffff;
+    border-top: 1px solid #e5e5e5;
+}
+
+
+/* ---------- Text input ---------- */
+
+#question {
+    flex: 1;
+
+    min-width: 0;
+    padding: 13px 18px;
+
+    border: 1px solid #ddd;
+    border-radius: 25px;
+
+    font-size: 16px;
+    outline: none;
+}
+
+#question:focus {
+    border-color: #d9b32f;
+}
+
+
+/* ---------- Ask button ---------- */
+
+#askButton {
+    width: 52px;
+    height: 52px;
+
+    border: none;
+    border-radius: 50%;
+
+    background-color: #d9b32f;
+    color: white;
+
+    font-size: 18px;
+    cursor: pointer;
+}
+
+#askButton:hover {
+    opacity: 0.9;
+}
+
+#askButton:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
 }
